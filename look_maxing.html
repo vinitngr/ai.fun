@@ -1,0 +1,1078 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Face Paint Prototype</title>
+<style>
+  :root{--bg:#09090b;--card:#0f0f12;--muted:#18181b;--line:#27272a;--text:#fafafa;--dim:#a1a1aa;--accent:#f43f5e}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--text);font:13px/1.4 Geist,Inter,system-ui,sans-serif}
+  header{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 16px;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;letter-spacing:-.01em;white-space:nowrap}
+  #status{margin:0;padding:5px 12px;border:1px solid var(--line);border-radius:99px;background:var(--muted);color:var(--dim);font-size:12px}
+  main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 288px;gap:12px;padding:12px}
+  .card{min-height:0;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .card h2{margin:0;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;font-weight:500;display:flex;justify-content:space-between;gap:8px}
+  .card h2 span{color:var(--dim);font-weight:400}
+  .stage{flex:1;min-height:0;position:relative;margin:10px}
+  .stage canvas{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;border-radius:8px}
+  #view{transform:scaleX(-1);background:#000}   /* mirror, like a real mirror */
+  #editor{background:#71717a;touch-action:none;cursor:crosshair}
+  button{font:inherit;font-weight:500;color:var(--text);background:var(--muted);border:1px solid var(--line);border-radius:8px;padding:7px 8px;cursor:pointer;transition:background .15s,border-color .15s}
+  button:hover{background:#27272a;border-color:#3f3f46}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  button.on{background:var(--text);border-color:var(--text);color:#09090b}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{filter:brightness(1.1)}
+  .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin:10px 12px 0;padding:4px;background:var(--muted);border-radius:10px;flex:none}
+  .tabs button{border:0;background:none;color:var(--dim);padding:6px}
+  .tabs button.active{background:var(--bg);color:var(--text)}
+  .panel{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .shared{flex:none;padding:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .cap{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+  .sw{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .sw button{aspect-ratio:1;padding:0;border-radius:50%;border:1px solid #ffffff30}
+  .sw button.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text)}
+  .custom{display:flex;align-items:center;justify-content:space-between;color:var(--dim)}
+  #color{width:72px;height:28px;padding:2px;background:var(--muted);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+  label{color:var(--dim);font-size:12px}
+  input[type=range]{display:block;width:100%;margin:4px 0 0;accent-color:var(--accent)}
+  input[type=checkbox]{margin:0 4px 0 0;vertical-align:-2px;accent-color:var(--accent)}
+  .checks{display:flex;justify-content:space-between;gap:4px;white-space:nowrap}
+  #imgTools{display:flex;flex-direction:column;gap:10px}
+  #imgTools [data-mark], #clearMarks{font-size:12px;padding:6px 4px}
+  .hint{margin:0;color:var(--dim);font-size:12px}
+  #imageTab:has(#imgTools:not([hidden]))>.hint{display:none}
+  .lock{display:none;padding:8px 10px;border:1px dashed #52525b;border-radius:8px}
+  aside:has(#imgTools:not([hidden])) .lock{display:block}
+  @media (max-width:900px){
+    body{height:auto;overflow:auto}
+    header{height:auto;padding:10px 16px;flex-wrap:wrap}
+    main{grid-template-columns:1fr}
+    .stage{flex:none;height:70vw}
+  }
+  #loader{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:#000;text-align:center}
+  #loadTitle{font-size:14px;font-weight:500}
+  #loadSize{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  #loadTrack{width:220px;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+  #loadBar{width:0;height:100%;background:var(--text);transition:width .15s}
+  .seg{display:flex;align-items:center;gap:2px;margin:-4px -6px -4px 0;padding:2px;background:var(--muted);border-radius:8px}
+  .seg button{border:0;background:none;color:var(--dim);font-size:12px;line-height:1.3;padding:3px 10px;border-radius:6px}
+  .seg button.active{background:var(--bg);color:var(--text)}
+  .card h2{align-items:center}
+  #ratio{margin-left:auto;margin-right:10px;font-size:12px}
+  .stage.fill canvas{width:100%;height:100%;object-fit:cover}   /* crops, never stretches */
+  /* sliders */
+  input[type=range]{-webkit-appearance:none;appearance:none;height:18px;margin:2px 0 0;background:transparent;cursor:pointer;--p:50%}
+  input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:linear-gradient(90deg,var(--text) var(--p),var(--line) var(--p))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-5px;border-radius:50%;background:var(--bg);border:2px solid var(--text)}
+  input[type=range]::-moz-range-track{height:5px;border-radius:5px;background:var(--line)}
+  input[type=range]::-moz-range-progress{height:5px;border-radius:5px;background:var(--text)}
+  input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--bg);border:2px solid var(--text)}
+  /* switches */
+  input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;width:28px;height:16px;margin:0 6px 0 0;vertical-align:-3px;border-radius:99px;background:#3f3f46;cursor:pointer;transition:background .15s}
+  input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .15s}
+  input[type=checkbox]:checked{background:var(--accent)}
+  input[type=checkbox]:checked::after{transform:translateX(12px)}
+  /* ready-made looks */
+  #looks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  #looks button{padding:5px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;min-width:0}
+  #looks canvas{width:100%;height:72px;object-fit:contain}
+  #save{display:flex;align-items:center;gap:5px;margin:-4px -6px -4px 0;padding:3px 10px;font-size:12px}
+  #myLooks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .saved{position:relative;display:flex;min-width:0}
+  .saved>button:first-child{flex:1}
+  #looks canvas,#myLooks canvas{width:100%;height:66px;object-fit:contain}
+  #myLooks button:first-child{padding:5px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;min-width:0}
+  .saved .del{position:absolute;top:2px;right:2px;width:18px;height:18px;padding:0;border-radius:50%;line-height:1;font-size:12px}
+</style>
+</head>
+<body>
+<div id="loader" role="status">
+  <div id="loadTitle">Loading model</div>
+  <div id="loadTrack"><div id="loadBar"></div></div>
+  <div id="loadSize">0.0 MB</div>
+</div>
+<header>
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+      <rect width="28" height="28" rx="8" fill="#f43f5e"/>
+      <path d="M14 5 22 11 19 21 9 21 6 11Z M6 11 14 14 22 11 M14 5V14 M9 21 14 14 19 21" fill="none" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/>
+    </svg>
+    MeshPaint
+  </div>
+  <p id="status" role="status">Loading model…</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Live preview <span id="ratio"></span>
+      <div class="seg" style="margin-right:8px"><button id="faceMesh" aria-pressed="false" title="Show mesh lines on your face">Mesh</button></div>
+      <div class="seg"><button data-fit="fit" class="active">Fit</button><button data-fit="fill">Fill</button></div>
+    </h2>
+    <div class="stage" id="viewStage"><canvas id="view" width="640" height="480"></canvas></div>
+  </section>
+  <section class="card">
+    <h2>Face canvas
+      <button id="save" title="Save this look" aria-label="Save this look">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h13l3 3v13H4z M8 4v5h8V4 M8 20v-6h8v6"/></svg>Save
+      </button>
+    </h2>
+    <div class="stage"><canvas id="editor" width="800" height="1000"></canvas></div>
+  </section>
+  <aside class="card">
+    <div class="tabs">
+      <button data-tab="paintTab" class="active">Paint</button>
+      <button data-tab="looksTab">Looks</button>
+      <button data-tab="imageTab">Image</button>
+    </div>
+    <div class="panel" id="looksTab" hidden>
+      <p class="hint" id="looksHint">Looks appear after your face is captured.</p>
+      <span class="cap" id="myCap" hidden>My looks</span>
+      <div id="myLooks"></div>
+      <span class="cap">Ready-made</span>
+      <div id="looks"></div>
+    </div>
+    <div class="panel" id="paintTab">
+      <p class="hint lock">An image is open. Apply or remove it in the Image tab before painting.</p>
+      <span class="cap">Tool</span>
+      <div class="grid2">
+        <button data-tool="patch" class="on">Patch fill</button>
+        <button data-tool="patchErase">Patch erase</button>
+        <button data-tool="brush">Soft brush</button>
+        <button data-tool="brushErase">Brush erase</button>
+      </div>
+      <span class="cap">Color</span>
+      <div class="sw" id="swatches"></div>
+      <label class="custom">Custom color<input type="color" id="color" value="#d6204e"></label>
+    </div>
+    <div class="panel" id="imageTab" hidden>
+      <button id="upload">Upload image</button>
+      <input type="file" id="file" accept="image/*" hidden>
+      <p class="hint">Line a picture up with the mesh, then apply it as paint.</p>
+      <div id="imgTools" hidden>
+        <div class="grid2">
+          <button data-mark="move" class="on">Move image</button>
+          <button data-mark="unmark">Erase marks</button>
+          <button data-mark="ignore">🔴 Ignore</button>
+          <button data-mark="include">🟢 Include only</button>
+        </div>
+        <button id="clearMarks">Clear marks</button>
+        <div class="grid2">
+          <label>See-through<input type="range" id="imgAlpha" min="10" max="100" value="50"></label>
+          <label>Size<input type="range" id="imgSize" min="10" max="400" value="100"></label>
+          <label>Width<input type="range" id="imgW" min="50" max="200" value="100"></label>
+          <label>Height<input type="range" id="imgH" min="50" max="200" value="100"></label>
+        </div>
+        <label>Rotate<input type="range" id="imgRot" min="-180" max="180" value="0"></label>
+        <div class="grid2">
+          <button id="applyPixels" class="primary">Apply: pixels</button>
+          <button id="applyPatches" class="primary">Apply: patches</button>
+        </div>
+        <button id="imgCancel">Remove image</button>
+      </div>
+    </div>
+    <div class="shared">
+      <div class="grid2">
+        <label>Brush size<input type="range" id="size" min="5" max="90" value="28"></label>
+        <label>Strength<input type="range" id="strength" min="5" max="100" value="55"></label>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="sym" checked>Both sides</label>
+        <label><input type="checkbox" id="lines" checked>Lines</label>
+        <label><input type="checkbox" id="natural" checked>Natural</label>
+      </div>
+      <div class="grid3">
+        <button id="undo">Undo</button>
+        <button id="clear">Clear</button>
+        <button id="capture">Capture</button>
+      </div>
+    </div>
+  </aside>
+</main>
+<video id="video" playsinline muted hidden></video>
+
+<script type="module">
+const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const $ = id => document.getElementById(id);
+const status = t => { $("status").textContent = t; };
+const video = $("video"), view = $("view"), editor = $("editor"), ectx = editor.getContext("2d");
+const W = editor.width, H = editor.height, N = 468;
+
+// Paint texture: same coordinate space as the unfolded face on the right.
+const paint = document.createElement("canvas");
+paint.width = W; paint.height = H;
+const pctx = paint.getContext("2d");
+let paintDirty = true;
+
+let tris = [];        // [[i,j,k], ...]
+let layout = null;    // [[x,y], ...] unfolded face, in editor pixels
+
+/* ---------- mesh ---------- */
+function buildTriangles(edges) {          // every 3 consecutive edges = 1 triangle
+  const out = [];
+  for (let i = 0; i + 2 < edges.length; i += 3) {
+    const s = new Set();
+    for (const e of edges.slice(i, i + 3)) { s.add(e.start); s.add(e.end); }
+    if (s.size === 3) out.push([...s]);
+  }
+  return out;
+}
+
+function isFrontal(lm) {
+  const nose = lm[1], a = lm[234], b = lm[454];
+  const l = Math.abs(nose.x - a.x), r = Math.abs(b.x - nose.x);
+  return Math.min(l, r) / Math.max(l, r) > 0.85;
+}
+
+// One straight-on frame -> flat, symmetric, "unfolded" face.
+function makeLayout(lm, vw, vh) {
+  let p = lm.slice(0, N).map(q => [-q.x * vw, q.y * vh]);   // negated x = mirror view
+  // remove head tilt (line between outer eye corners becomes horizontal)
+  let [a, b] = [p[33], p[263]];
+  if (a[0] > b[0]) [a, b] = [b, a];
+  const ang = -Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(ang), s = Math.sin(ang);
+  p = p.map(([x, y]) => [x * c - y * s, x * s + y * c]);
+  const cx = [10, 1, 152].reduce((t, i) => t + p[i][0], 0) / 3;
+  p = p.map(([x, y]) => [x - cx, y]);
+  // unfold: widen the sides, which a front view squashes (monotonic, so no new overlaps)
+  const R = Math.max(...p.map(q => Math.abs(q[0]))) * 1.08;
+  p = p.map(([x, y]) => [R * Math.asin(x / R), y]);
+  // make left and right match, so "Both sides" lines up
+  const nearest = i => {
+    let best = 0, d = Infinity;
+    for (let j = 0; j < N; j++) {
+      const q = (p[j][0] + p[i][0]) ** 2 + (p[j][1] - p[i][1]) ** 2;
+      if (q < d) { d = q; best = j; }
+    }
+    return best;
+  };
+  const pair = p.map((_, i) => nearest(i));
+  p = p.map(([x, y], i) => {
+    const j = pair[i];
+    return pair[j] === i ? [(x - p[j][0]) / 2, (y + p[j][1]) / 2] : [x, y];
+  });
+  // fit into the editor
+  const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+  const minY = Math.min(...ys), maxY = Math.max(...ys), half = Math.max(...xs.map(Math.abs));
+  const k = Math.min((W - 40) / (2 * half), (H - 40) / (maxY - minY));
+  return p.map(([x, y]) => [W / 2 + x * k, H / 2 + (y - (minY + maxY) / 2) * k]);
+}
+
+/* ---------- editor ---------- */
+function tracePath(ctx, t) {
+  ctx.beginPath();
+  ctx.moveTo(...layout[t[0]]); ctx.lineTo(...layout[t[1]]); ctx.lineTo(...layout[t[2]]);
+  ctx.closePath();
+}
+
+function drawEditor() {
+  syncRanges();
+  ectx.clearRect(0, 0, W, H);
+  if (!layout) {
+    ectx.fillStyle = "#fff"; ectx.font = "26px system-ui"; ectx.textAlign = "center";
+    ectx.fillText("Look straight at the camera…", W / 2, H / 2);
+    return;
+  }
+  ectx.drawImage(paint, 0, 0);
+  if (stencil) {
+    drawStencil(ectx, $("imgAlpha").value / 100);
+    ectx.save(); ectx.globalAlpha = .55; ectx.setTransform(stencilMatrix());
+    ectx.drawImage(stencil.include, 0, 0); ectx.drawImage(stencil.ignore, 0, 0);
+    ectx.restore();
+  }
+  if (!$("lines").checked && !stencil) return;
+  ectx.lineWidth = 0.7; ectx.strokeStyle = "rgba(40,40,60,.3)";
+  for (const t of tris) { tracePath(ectx, t); ectx.stroke(); }
+  ectx.fillStyle = "rgba(40,40,60,.65)";
+  for (const [x, y] of layout) ectx.fillRect(x - 1.3, y - 1.3, 2.6, 2.6);
+}
+
+function hitTriangle(x, y) {
+  const side = (a, b) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+  return tris.find(t => {
+    const [a, b, c] = t.map(i => layout[i]);
+    const d = [side(a, b), side(b, c), side(c, a)];
+    return d.every(v => v >= 0) || d.every(v => v <= 0);
+  });
+}
+
+let tool = "patch", drawing = false, last = null, history = [];
+
+function patchAt(x, y, erase) {
+  const t = hitTriangle(x, y);
+  if (!t) return;
+  pctx.save();
+  pctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
+  pctx.fillStyle = pctx.strokeStyle = erase ? "#000" : $("color").value;
+  pctx.lineWidth = 1.2;                 // closes hairline gaps between patches
+  tracePath(pctx, t); pctx.fill(); pctx.stroke();
+  pctx.restore();
+}
+
+function dab(x, y, erase) {
+  const r = +$("size").value, hex = erase ? "#000000" : $("color").value;
+  const g = pctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, hex + (erase ? "99" : "40"));
+  g.addColorStop(1, hex + "00");
+  pctx.save();
+  pctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
+  pctx.fillStyle = g;
+  pctx.beginPath(); pctx.arc(x, y, r, 0, Math.PI * 2); pctx.fill();
+  pctx.restore();
+}
+
+function apply(x, y) {
+  const erase = tool.endsWith("Erase");
+  const fn = tool.startsWith("patch") ? patchAt : dab;
+  fn(x, y, erase);
+  if ($("sym").checked && Math.abs(x - W / 2) > 1) fn(W - x, y, erase);
+}
+
+function stroke(x, y) {                  // interpolate so fast drags leave no gaps
+  const from = last || [x, y];
+  const step = tool.startsWith("patch") ? 3 : Math.max(2, $("size").value / 5);
+  const dist = Math.hypot(x - from[0], y - from[1]);
+  if (!last) apply(x, y);
+  else {
+    if (!tool.startsWith("patch") && dist < step) return;
+    const n = Math.max(1, Math.ceil(dist / step));
+    for (let i = 1; i <= n; i++) apply(from[0] + (x - from[0]) * i / n, from[1] + (y - from[1]) * i / n);
+  }
+  last = [x, y];
+  paintDirty = true; drawEditor();
+}
+
+/* ---------- image stencil ---------- */
+let stencil = null;     // {img, x, y, base}
+let drag = null;
+
+function drawStencil(ctx, alpha) {
+  const k = stencil.base * $("imgSize").value / 100;
+  const w = stencil.img.width * k * $("imgW").value / 100;
+  const h = stencil.img.height * k * $("imgH").value / 100;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(stencil.x, stencil.y);
+  ctx.rotate($("imgRot").value * Math.PI / 180);
+  ctx.drawImage(stencil.img, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
+/* Marks are stored on the image itself, so they follow it when you move or resize. */
+let markMode = "move", markLast = null;
+
+function stencilMatrix() {            // mark-canvas pixels -> editor pixels
+  const k = stencil.base * $("imgSize").value / 100;
+  const w = stencil.img.width * k * $("imgW").value / 100;
+  const h = stencil.img.height * k * $("imgH").value / 100;
+  const mw = stencil.ignore.width, mh = stencil.ignore.height;
+  return new DOMMatrix().translate(stencil.x, stencil.y).rotate(+$("imgRot").value)
+    .scale(w / mw, h / mh).translate(-mw / 2, -mh / 2);
+}
+
+function markLayer(img) {
+  const c = document.createElement("canvas"), k = Math.min(1, 1024 / Math.max(img.width, img.height));
+  c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+  return c;
+}
+
+function setMarkMode(mode) {
+  markMode = mode;
+  document.querySelectorAll("[data-mark]").forEach(b => b.classList.toggle("on", b.dataset.mark === mode));
+}
+document.querySelectorAll("[data-mark]").forEach(b => b.onclick = () => setMarkMode(b.dataset.mark));
+$("clearMarks").onclick = () => {
+  for (const c of [stencil.ignore, stencil.include]) c.getContext("2d").clearRect(0, 0, c.width, c.height);
+  drawEditor();
+};
+
+function mark(x, y) {
+  const [px, py] = markLast || [x, y], inv = stencilMatrix().inverse();
+  const lines = [[px, py, x, y]];
+  if ($("sym").checked) lines.push([W - px, py, W - x, y]);
+  for (const name of ["ignore", "include"]) {
+    const m = stencil[name].getContext("2d");
+    m.save(); m.setTransform(inv);    // so we can draw using editor coordinates
+    // the chosen colour is painted; the same spot is removed from the other one
+    m.globalCompositeOperation = markMode === name ? "source-over" : "destination-out";
+    m.strokeStyle = name === "ignore" ? "#ff0000" : "#00ff40";
+    m.lineCap = "round"; m.lineWidth = +$("size").value * 2;
+    for (const [a, b, c, d] of lines) {
+      m.beginPath(); m.moveTo(a, b); m.lineTo(c + .01, d); m.stroke();
+    }
+    m.restore();
+  }
+  markLast = [x, y]; drawEditor();
+}
+
+// Cut the image according to the marks, just before applying it.
+function applyMarks(ctx) {
+  const { include, ignore } = stencil;
+  const px = include.getContext("2d").getImageData(0, 0, include.width, include.height).data;
+  let hasInclude = false;
+  for (let i = 3; i < px.length; i += 4) if (px[i] > 20) { hasInclude = true; break; }
+  ctx.save(); ctx.setTransform(stencilMatrix());
+  if (hasInclude) { ctx.globalCompositeOperation = "destination-in"; ctx.drawImage(include, 0, 0); }
+  ctx.globalCompositeOperation = "destination-out"; ctx.drawImage(ignore, 0, 0);
+  ctx.restore();
+}
+
+function removeStencil() {
+  stencil = null; drag = null; $("imgTools").hidden = true; drawEditor();
+}
+
+$("upload").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0];
+  $("file").value = "";               // lets you pick the same file again
+  if (!f) return;
+  try {
+    const img = await createImageBitmap(f);
+    stencil = { img, x: W / 2, y: H / 2, base: Math.min(W / img.width, H / img.height) * .9,
+                ignore: markLayer(img), include: markLayer(img) };
+    setMarkMode("move");
+    for (const [id, v] of [["imgSize", 100], ["imgW", 100], ["imgH", 100], ["imgRot", 0]]) $(id).value = v;
+    $("imgTools").hidden = false; drawEditor();
+    status("Drag to move, scroll to resize. Line it up with the mesh, then Apply.");
+  } catch { status("Could not read that image. Try a PNG or JPG."); }
+};
+for (const id of ["imgAlpha", "imgSize", "imgW", "imgH", "imgRot"]) $(id).oninput = drawEditor;
+$("imgCancel").onclick = removeStencil;
+editor.addEventListener("wheel", e => {
+  if (!stencil) return;
+  e.preventDefault();
+  $("imgSize").value = +$("imgSize").value * (e.deltaY < 0 ? 1.04 : .96) + (e.deltaY < 0 ? 1 : -1);
+  drawEditor();
+}, { passive: false });
+
+function applyStencil(asPatches) {
+  if (!layout) { status("Capture your face first, then apply."); return; }
+  const tmp = document.createElement("canvas");
+  tmp.width = W; tmp.height = H;
+  const tctx = tmp.getContext("2d", { willReadFrequently: true });
+  drawStencil(tctx, 1);               // full colour: see-through is only for aligning
+  applyMarks(tctx);
+  snapshot();
+  if (asPatches) {                    // one average colour per triangle
+    const data = tctx.getImageData(0, 0, W, H).data;
+    for (const t of tris) {
+      const q = t.map(i => layout[i]);
+      const xs = q.map(v => v[0]), ys = q.map(v => v[1]);
+      let r = 0, g = 0, b = 0, a = 0, n = 0;
+      const add = (x, y) => {
+        n++;
+        if (x < 0 || y < 0 || x >= W || y >= H) return;
+        const o = (Math.floor(y) * W + Math.floor(x)) * 4, al = data[o + 3];
+        r += data[o] * al; g += data[o + 1] * al; b += data[o + 2] * al; a += al;
+      };
+      for (let y = Math.floor(Math.min(...ys)) + .5; y < Math.max(...ys); y++)
+        for (let x = Math.floor(Math.min(...xs)) + .5; x < Math.max(...xs); x++) {
+          const d = q.map((p, i) => { const u = q[(i + 1) % 3]; return (u[0] - p[0]) * (y - p[1]) - (u[1] - p[1]) * (x - p[0]); });
+          if (d.every(v => v >= 0) || d.every(v => v <= 0)) add(x, y);
+        }
+      if (!n) add((xs[0] + xs[1] + xs[2]) / 3, (ys[0] + ys[1] + ys[2]) / 3);
+      if (a / (n * 255) < .5) continue;   // mostly outside the image: leave as is
+      pctx.fillStyle = pctx.strokeStyle = `rgb(${r / a},${g / a},${b / a})`;
+      pctx.lineWidth = 1.2;
+      tracePath(pctx, t); pctx.fill(); pctx.stroke();
+    }
+  } else {                            // every pixel that lies on the face mesh
+    const mask = document.createElement("canvas");
+    mask.width = W; mask.height = H;
+    const m = mask.getContext("2d");
+    m.lineWidth = 1.2;
+    for (const t of tris) { tracePath(m, t); m.fill(); m.stroke(); }
+    tctx.globalCompositeOperation = "destination-in";
+    tctx.drawImage(mask, 0, 0);
+    pctx.drawImage(tmp, 0, 0);
+  }
+  paintDirty = true;
+  $("strength").value = 90;
+  removeStencil();
+  status("Applied. Use the erasers to clear eyes or other parts. Undo reverts it.");
+}
+$("applyPixels").onclick = () => applyStencil(false);
+$("applyPatches").onclick = () => applyStencil(true);
+
+const pos = e => {
+  const r = editor.getBoundingClientRect();
+  return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
+};
+const snapshot = () => { history.push(pctx.getImageData(0, 0, W, H)); if (history.length > 20) history.shift(); };
+
+editor.addEventListener("pointerdown", e => {
+  if (!layout) return;
+  editor.setPointerCapture(e.pointerId);
+  if (stencil) {                      // image loaded: drag moves it, or brushes marks
+    const [x, y] = pos(e);
+    drag = [x - stencil.x, y - stencil.y]; markLast = null;
+    if (markMode !== "move") mark(x, y);
+    return;
+  }
+  snapshot(); drawing = true; last = null; stroke(...pos(e));
+});
+editor.addEventListener("pointermove", e => {
+  if (stencil && drag) {
+    const [x, y] = pos(e);
+    if (markMode !== "move") return mark(x, y);
+    stencil.x = x - drag[0]; stencil.y = y - drag[1]; drawEditor();
+  } else if (drawing) stroke(...pos(e));
+});
+for (const ev of ["pointerup", "pointercancel"]) editor.addEventListener(ev, () => { drawing = false; drag = null; });
+
+document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => {
+  tool = b.dataset.tool;
+  document.querySelectorAll("[data-tool]").forEach(o => o.classList.toggle("on", o === b));
+});
+for (const c of ["#d6204e", "#9b1b30", "#f0787e", "#e8895a", "#7b3fa0", "#2f6fd6", "#1f9e89", "#6b4226", "#111111", "#ffffff", "#f2c9a8", "#ffd633"]) {
+  const b = document.createElement("button");
+  b.style.background = c; b.title = c; b.setAttribute("aria-label", c);
+  b.onclick = () => { $("color").value = c; markSwatch(); };
+  $("swatches").append(b);
+}
+function markSwatch() {
+  for (const b of $("swatches").children) b.classList.toggle("sel", b.title === $("color").value);
+}
+$("color").oninput = markSwatch;
+markSwatch();
+document.querySelectorAll("[data-tab]").forEach(t => t.onclick = () => {
+  document.querySelectorAll("[data-tab]").forEach(o => {
+    o.classList.toggle("active", o === t); $(o.dataset.tab).hidden = o !== t;
+  });
+});
+$("lines").onchange = drawEditor;
+$("undo").onclick = () => { const s = history.pop(); if (s) { pctx.putImageData(s, 0, 0); paintDirty = true; drawEditor(); } };
+$("clear").onclick = () => { snapshot(); pctx.clearRect(0, 0, W, H); paintDirty = true; drawEditor(); };
+
+/* ---------- ready-made looks, drawn from face landmark positions ---------- */
+const ids = s => s.split(" ").map(Number);
+const OVAL = ids("10 338 297 332 284 251 389 356 454 323 361 288 397 365 379 378 400 377 152 148 176 149 150 136 172 58 132 93 234 127 162 21 54 103 67 109");
+const LIPS = ids("61 185 40 39 37 0 267 269 270 409 291 375 321 405 314 17 84 181 91 146");
+const MOUTH = ids("78 191 80 81 82 13 312 311 310 415 308 324 318 402 317 14 87 178 88 95");
+// "A" and "B" are the same feature on the two sides of the face
+const EYE_A = ids("33 246 161 160 159 158 157 173 133 155 154 153 145 144 163 7");
+const EYE_B = ids("263 466 388 387 386 385 384 398 362 382 381 380 374 373 390 249");
+const LID_A = ids("33 246 161 160 159 158 157 173 133 55 65 52 53 46");
+const LID_B = ids("263 466 388 387 386 385 384 398 362 285 295 282 283 276");
+
+const faceW = () => Math.abs(layout[454][0] - layout[234][0]);
+function shape(c, list) {
+  list.forEach((i, n) => n ? c.lineTo(...layout[i]) : c.moveTo(...layout[i]));
+  c.closePath();
+}
+function fill(c, list, color, alpha = 1, blur = 0) {
+  c.save(); c.globalAlpha = alpha; c.fillStyle = color;
+  if (blur) c.filter = `blur(${blur * faceW()}px)`;
+  c.beginPath(); shape(c, list); c.fill(); c.restore();
+}
+function lips(c, color, alpha = 1) {   // lips only, mouth opening stays clear
+  c.save(); c.globalAlpha = alpha; c.fillStyle = color;
+  c.beginPath(); shape(c, LIPS); shape(c, MOUTH); c.fill("evenodd"); c.restore();
+}
+// soft round colour at a landmark; r, dx, dy are fractions of face width
+function glow(c, i, r, color, alpha = 1, dx = 0, dy = 0) {
+  const w = faceW(), x = layout[i][0] + dx * w, y = layout[i][1] + dy * w;
+  const g = c.createRadialGradient(x, y, 0, x, y, r * w);
+  g.addColorStop(0, color); g.addColorStop(1, color + "00");
+  c.save(); c.globalAlpha = alpha; c.fillStyle = g;
+  c.beginPath(); c.arc(x, y, r * w, 0, Math.PI * 2); c.fill(); c.restore();
+}
+// tapered stroke from landmark a to landmark b, bent sideways by "bend"
+function streak(c, a, b, color, width, bend = 0) {
+  const w = faceW(), [x1, y1] = layout[a], [x2, y2] = layout[b];
+  const nx = -(y2 - y1), ny = x2 - x1, len = Math.hypot(nx, ny) || 1;
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, k = w / len;
+  c.fillStyle = color; c.beginPath(); c.moveTo(x1, y1);
+  c.quadraticCurveTo(mx + nx * k * (bend + width), my + ny * k * (bend + width), x2, y2);
+  c.quadraticCurveTo(mx + nx * k * (bend - width), my + ny * k * (bend - width), x1, y1);
+  c.fill();
+}
+function line(c, list, color, width) {
+  c.strokeStyle = color; c.lineWidth = width * faceW(); c.lineJoin = c.lineCap = "round";
+  c.beginPath(); list.forEach((i, n) => n ? c.lineTo(...layout[i]) : c.moveTo(...layout[i])); c.stroke();
+}
+function clearAreas(c, ...lists) {
+  c.save(); c.globalCompositeOperation = "destination-out";
+  for (const l of lists) { c.beginPath(); shape(c, l); c.fill(); }
+  c.restore();
+}
+function both(c, drawOneSide) {       // draw once, then mirror to the other side
+  drawOneSide();
+  c.save(); c.translate(W, 0); c.scale(-1, 1); drawOneSide(); c.restore();
+}
+
+const LOOKS = [
+  { name: "Soft glam", strength: 60, draw(c) {
+    both(c, () => { glow(c, 205, .17, "#f0607a", .75); });
+    fill(c, LID_A, "#c9786a", .7, .02); fill(c, LID_B, "#c9786a", .7, .02);
+    lips(c, "#c93655"); clearAreas(c, EYE_A, EYE_B);
+  }},
+  { name: "Smoky night", strength: 70, draw(c) {
+    fill(c, LID_A, "#241a2e", .95, .028); fill(c, LID_B, "#241a2e", .95, .028);
+    line(c, EYE_A.slice(0, 9), "#09090b", .014); line(c, EYE_B.slice(0, 9), "#09090b", .014);
+    both(c, () => glow(c, 205, .15, "#a2485c", .5));
+    lips(c, "#6e1030"); clearAreas(c, EYE_A, EYE_B);
+  }},
+  { name: "Sunset", strength: 75, draw(c) {
+    both(c, () => {
+      glow(c, 105, .22, "#ffd633", .9); glow(c, 159, .2, "#ff7a2f", .9);
+      glow(c, 205, .22, "#f43f8e", .75);
+    });
+    lips(c, "#e8456b"); clearAreas(c, EYE_A, EYE_B);
+  }},
+  { name: "Butterfly", strength: 85, draw(c) {
+    both(c, () => {
+      glow(c, 105, .24, "#7c3aed", .95, -.07, -.02); glow(c, 205, .22, "#06b6d4", .95, -.07, 0);
+      streak(c, 168, 54, "#111111", .035, .05); streak(c, 168, 132, "#111111", .03, -.05);
+      for (const i of [54, 21, 162, 93]) glow(c, i, .035, "#ffffff", 1, .06, 0);
+    });
+    streak(c, 9, 4, "#111111", .03); clearAreas(c, EYE_A, EYE_B);
+  }},
+  { name: "Tiger", strength: 85, draw(c) {
+    fill(c, OVAL, "#f08a1d");
+    both(c, () => {
+      glow(c, 205, .17, "#ffffff", .95, .04, .08); glow(c, 105, .13, "#ffffff", .9);
+      for (const [a, b, bend] of [[54, 105, .03], [127, 117, .03], [93, 205, -.03], [58, 207, .03], [172, 202, -.02], [67, 66, .02]])
+        streak(c, a, b, "#111111", .032, bend);
+      for (const i of [92, 165, 206]) glow(c, i, .014, "#111111");
+    });
+    streak(c, 10, 9, "#111111", .035);
+    fill(c, ids("49 4 279 2"), "#1a1010"); streak(c, 2, 0, "#111111", .012);
+    lips(c, "#151010"); clearAreas(c, EYE_A, EYE_B, MOUTH);
+  }},
+  { name: "Sugar skull", strength: 90, draw(c) {
+    fill(c, OVAL, "#ffffff");
+    both(c, () => {
+      glow(c, 159, .17, "#111111"); glow(c, 159, .13, "#111111");
+      for (let n = 0; n < 12; n++) {
+        const t = n / 12 * Math.PI * 2;
+        glow(c, 159, .033, "#e11d74", 1, Math.cos(t) * .145, Math.sin(t) * .125);
+      }
+      streak(c, 61, 132, "#111111", .012, .02);
+    });
+    fill(c, ids("4 48 2"), "#111111"); fill(c, ids("4 278 2"), "#111111");
+    glow(c, 151, .085, "#7c3aed"); glow(c, 151, .035, "#ffd633");
+    lips(c, "#111111");
+    for (const i of [185, 39, 0, 269, 409, 91, 84, 17, 314, 321]) glow(c, i, .012, "#ffffff");
+    clearAreas(c, EYE_A, EYE_B, MOUTH);
+  }},
+  { name: "Warrior", strength: 85, draw(c) {
+    both(c, () => {
+      streak(c, 117, 6, "#1d4ed8", .04, .015); streak(c, 123, 198, "#ffffff", .027, .015);
+      streak(c, 176, 17, "#1d4ed8", .018);
+    });
+    streak(c, 10, 168, "#dc2626", .055);
+    clearAreas(c, EYE_A, EYE_B);
+  }},
+  { name: "Galaxy", strength: 80, draw(c) {
+    both(c, () => {
+      glow(c, 105, .2, "#4338ca", .95, -.05, 0); glow(c, 127, .22, "#7e22ce", .9, .04, .03);
+      glow(c, 205, .2, "#2563eb", .75, -.05, -.02);
+      const stars = [105, 66, 70, 156, 143, 116, 117, 123, 50, 101, 36, 111, 227, 34];
+      stars.forEach((i, n) => glow(c, i, n % 3 ? .012 : .024, "#ffffff"));
+    });
+    lips(c, "#6d28d9"); clearAreas(c, EYE_A, EYE_B);
+  }},
+];
+
+function renderLook(look) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  x.save(); x.beginPath(); shape(x, OVAL); x.clip(); look.draw(x); x.restore();
+  return c;
+}
+
+function lookCard(name, art, onPick) {  // thumbnail on your own face shape
+  const b = document.createElement("button"), t = document.createElement("canvas");
+  const xs = OVAL.map(i => layout[i][0]), ys = OVAL.map(i => layout[i][1]);
+  const left = Math.min(...xs), top = Math.min(...ys), fw = Math.max(...xs) - left, fh = Math.max(...ys) - top;
+  t.height = 180; t.width = Math.round(180 * fw / fh);   // crop to the face
+  const x = t.getContext("2d"); x.scale(t.width / fw, t.height / fh); x.translate(-left, -top);
+  fill(x, OVAL, "#c99a7e"); if (art) x.drawImage(art, 0, 0);
+  fill(x, EYE_A, "#3b2a24"); fill(x, EYE_B, "#3b2a24");
+  b.append(t, name); b.onclick = onPick;
+  return { button: b, redraw: img => { x.drawImage(img, 0, 0); fill(x, EYE_A, "#3b2a24"); fill(x, EYE_B, "#3b2a24"); } };
+}
+
+function useLook(art, name, strength) {
+  snapshot(); pctx.clearRect(0, 0, W, H); pctx.drawImage(art, 0, 0);
+  $("strength").value = strength; paintDirty = true; drawEditor();
+  status(`${name} applied. Paint over it, or press Undo.`);
+}
+
+function buildLookButtons() {
+  $("looks").replaceChildren(...LOOKS.map(look =>
+    lookCard(look.name, renderLook(look), () => useLook(renderLook(look), look.name, look.strength)).button));
+  $("looksHint").textContent = "A look replaces your paint. Undo brings it back.";
+  buildSaved();
+}
+
+/* ---------- my saved looks (kept in localStorage) ---------- */
+const SAVE_KEY = "meshpaint-looks";
+function readSaved() {
+  try { const v = JSON.parse(localStorage.getItem(SAVE_KEY)); return Array.isArray(v) ? v : []; }
+  catch { return []; }
+}
+function writeSaved(list) { localStorage.setItem(SAVE_KEY, JSON.stringify(list)); }
+
+const loadImage = src => new Promise((ok, bad) => {
+  const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src;
+});
+
+// Move paint from the face shape it was saved on to the current one, triangle by triangle.
+function warp(img, from) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  if (from.every((p, i) => Math.hypot(p[0] - layout[i][0], p[1] - layout[i][1]) < .5)) {
+    x.drawImage(img, 0, 0); return c;
+  }
+  x.drawImage(warpGL(img, from), 0, 0);
+  return c;
+}
+
+// Small offscreen WebGL pass: no seams between triangles, and overlaps don't add up.
+let warper = null;
+function warpGL(img, from) {
+  if (!warper) {
+    const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
+    const g = canvas.getContext("webgl", { antialias: false, preserveDrawingBuffer: true });
+    const prog = g.createProgram();
+    for (const [type, src] of [
+      [g.VERTEX_SHADER, `attribute vec2 p; attribute vec2 uv; varying vec2 v; void main(){ v=uv; gl_Position=vec4(p.x*2.-1., 1.-p.y*2., 0., 1.); }`],
+      [g.FRAGMENT_SHADER, `precision mediump float; varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor=texture2D(t,v); }`]]) {
+      const sh = g.createShader(type); g.shaderSource(sh, src); g.compileShader(sh); g.attachShader(prog, sh);
+    }
+    g.linkProgram(prog); g.useProgram(prog);
+    g.bindTexture(g.TEXTURE_2D, g.createTexture());
+    for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]])
+      g.texParameteri(g.TEXTURE_2D, k, v);
+    g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    const buffer = name => {
+      const buf = g.createBuffer(), loc = g.getAttribLocation(prog, name);
+      g.bindBuffer(g.ARRAY_BUFFER, buf); g.enableVertexAttribArray(loc);
+      g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
+      return buf;
+    };
+    warper = { canvas, g, p: buffer("p"), uv: buffer("uv") };
+  }
+  const { canvas, g, p, uv } = warper;
+  const corners = pts => new Float32Array(tris.flatMap(t => t.flatMap(i => [pts[i][0] / W, pts[i][1] / H])));
+  g.bindBuffer(g.ARRAY_BUFFER, p); g.bufferData(g.ARRAY_BUFFER, corners(layout), g.STREAM_DRAW);
+  g.bindBuffer(g.ARRAY_BUFFER, uv); g.bufferData(g.ARRAY_BUFFER, corners(from), g.STREAM_DRAW);
+  g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, img);
+  g.clear(g.COLOR_BUFFER_BIT);
+  g.drawArrays(g.TRIANGLES, 0, tris.length * 3);
+  return canvas;          // copied right away by the caller
+}
+
+function buildSaved() {
+  const list = readSaved();
+  $("myCap").hidden = !list.length;
+  $("myLooks").replaceChildren(...list.map(item => {
+    const wrap = document.createElement("div"), del = document.createElement("button");
+    const art = async () => warp(await loadImage(item.paint), item.layout);
+    const card = lookCard(item.name, null, async () => {
+      useLook(await art(), item.name, item.strength);
+      $("natural").checked = item.natural;
+    });
+    art().then(card.redraw).catch(() => {});
+    wrap.className = "saved"; del.className = "del"; del.textContent = "×";
+    del.setAttribute("aria-label", `Delete ${item.name}`);
+    del.onclick = () => {
+      if (!confirm(`Delete "${item.name}"?`)) return;
+      try { writeSaved(readSaved().filter(o => o.id !== item.id)); buildSaved(); }
+      catch { status("Could not delete: browser storage is blocked."); }
+    };
+    wrap.append(card.button, del);
+    return wrap;
+  }));
+}
+
+$("save").onclick = () => {
+  if (!layout) return status("Capture your face first.");
+  const alpha = pctx.getImageData(0, 0, W, H).data;
+  let painted = false;
+  for (let i = 3; i < alpha.length; i += 4) if (alpha[i]) { painted = true; break; }
+  if (!painted) return status("Nothing to save yet. Paint something first.");
+  const list = readSaved();
+  const n = list.reduce((m, o) => Math.max(m, +o.name.split(" ")[1] || 0), 0) + 1;
+  list.unshift({ id: Date.now(), name: `Look ${n}`, paint: paint.toDataURL("image/png"),
+    layout, strength: +$("strength").value, natural: $("natural").checked });
+  try { writeSaved(list); buildSaved(); status(`Saved as Look ${n}. Find it in the Looks tab.`); }
+  catch { status("Could not save: browser storage is full or blocked. Delete an old look and retry."); }
+};
+
+/* keeps the filled part of each slider in step with its value */
+function syncRanges() {
+  for (const r of document.querySelectorAll("input[type=range]"))
+    r.style.setProperty("--p", `${(r.value - r.min) / (r.max - r.min) * 100}%`);
+}
+document.addEventListener("input", syncRanges);
+syncRanges();
+
+/* ---------- WebGL: camera + paint wrapped on the live mesh ---------- */
+const gl = view.getContext("webgl", { antialias: true });
+if (!gl) { status("WebGL is not available in this browser."); throw new Error("no webgl"); }
+
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+const bgProg = program(
+  `attribute vec2 a; varying vec2 v; void main(){ v=vec2(a.x*.5+.5, .5-a.y*.5); gl_Position=vec4(a,0.,1.); }`,
+  `precision mediump float; varying vec2 v; uniform sampler2D cam; void main(){ gl_FragColor=texture2D(cam,v); }`);
+const faceProg = program(
+  `attribute vec3 p; attribute vec2 uv; varying vec2 vUv; varying vec2 vCam;
+   void main(){ vUv=uv; vCam=p.xy; gl_Position=vec4(p.x*2.-1., 1.-p.y*2., p.z, 1.); }`,
+  `precision mediump float; varying vec2 vUv; varying vec2 vCam;
+   uniform sampler2D cam; uniform sampler2D paint; uniform float strength; uniform float natural;
+   void main(){
+     vec3 skin=texture2D(cam,vCam).rgb; vec4 m=texture2D(paint,vUv);
+     float lum=dot(skin,vec3(.299,.587,.114));
+     // natural: keep the skin's light and texture, change mostly its colour
+     vec3 tinted=m.rgb*clamp(.35+lum*1.15, 0., 1.35);
+     vec3 col=mix(m.rgb, mix(skin*m.rgb, tinted, .6), natural);
+     // light colours (white face paint): multiplying with skin would hide them,
+     // so cover the skin and keep only some of its shading
+     float light=smoothstep(.5,.95,dot(m.rgb,vec3(.299,.587,.114)));
+     vec3 cover=m.rgb*clamp(.6+lum*.65, 0., 1.05);
+     col=mix(col, cover, light*natural);
+     gl_FragColor=vec4(mix(skin,col,m.a*strength),1.);
+   }`);
+
+function texture() {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  return t;
+}
+const lineProg = program(
+  `attribute vec3 p; void main(){ gl_Position=vec4(p.x*2.-1., 1.-p.y*2., 0., 1.); gl_PointSize=1.5; }`,
+  `precision mediump float; uniform vec4 color; void main(){ gl_FragColor=color; }`);
+const lineBuf = gl.createBuffer();
+let lineCount = 0, showFaceMesh = false;   // off by default
+$("faceMesh").onclick = () => {
+  showFaceMesh = !showFaceMesh;
+  $("faceMesh").classList.toggle("active", showFaceMesh);
+  $("faceMesh").setAttribute("aria-pressed", showFaceMesh);
+};
+const camTex = texture(), paintTex = texture();
+const quad = gl.createBuffer(), posBuf = gl.createBuffer(), uvBuf = gl.createBuffer(), idxBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+
+function attrib(prog, name, buf, size) {
+  const loc = gl.getAttribLocation(prog, name);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+}
+
+function uploadLayout() {
+  gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(layout.flatMap(([x, y]) => [x / W, y / H])), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(tris.flat()), gl.STATIC_DRAW);
+}
+function uploadLines() {               // triangle edges, needed before any painting
+  const edges = tris.flatMap(([a, b, c]) => [a, b, b, c, c, a]);
+  lineCount = edges.length;
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lineBuf);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(edges), gl.STATIC_DRAW);
+}
+function drawFaceMesh(lm) {
+  for (let i = 0; i < N; i++) verts.set([lm[i].x, lm[i].y, 0], i * 3);
+  gl.disable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(lineProg);
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+  attrib(lineProg, "p", posBuf, 3);
+  const color = gl.getUniformLocation(lineProg, "color");
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lineBuf);
+  gl.uniform4f(color, 1, 1, 1, .12); gl.drawElements(gl.LINES, lineCount, gl.UNSIGNED_SHORT, 0);
+  gl.uniform4f(color, 1, 1, 1, .3); gl.drawArrays(gl.POINTS, 0, N);
+  gl.disable(gl.BLEND);
+}
+
+const verts = new Float32Array(N * 3);
+function render(lm) {
+  gl.viewport(0, 0, view.width, view.height);
+  gl.disable(gl.DEPTH_TEST);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, camTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+  gl.useProgram(bgProg); attrib(bgProg, "a", quad, 2);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  if (!lm || !layout) return;
+
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, paintTex);
+  if (paintDirty) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paint); paintDirty = false; }
+  for (let i = 0; i < N; i++) verts.set([lm[i].x, lm[i].y, Math.max(-1, Math.min(1, lm[i].z))], i * 3);
+  gl.useProgram(faceProg);
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+  attrib(faceProg, "p", posBuf, 3); attrib(faceProg, "uv", uvBuf, 2);
+  const u = n => gl.getUniformLocation(faceProg, n);
+  gl.uniform1i(u("cam"), 0); gl.uniform1i(u("paint"), 1);
+  gl.uniform1f(u("strength"), $("strength").value / 100);
+  gl.uniform1f(u("natural"), $("natural").checked ? 1 : 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+  // depth test: when the head turns, only the nearest surface is visible
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  gl.drawElements(gl.TRIANGLES, tris.length * 3, gl.UNSIGNED_SHORT, 0);
+}
+
+/* ---------- preview: fit (whole frame) or fill (cover the box, crop the rest) ---------- */
+let fitMode = "fit";
+try { if (localStorage.getItem("previewFit") === "fill") fitMode = "fill"; } catch {}
+
+function ratioName(r) {
+  for (const [a, b] of [[16, 9], [16, 10], [3, 2], [4, 3], [1, 1], [4, 5], [3, 4], [2, 3], [9, 16]])
+    if (Math.abs(r - a / b) / (a / b) < .02) return `${a}:${b}`;
+  return `${r.toFixed(2)}:1`;
+}
+function showRatio() {                // ratio of what you can actually see
+  const box = $("viewStage");
+  $("viewStage").classList.toggle("fill", fitMode === "fill");
+  if (!video.videoWidth || !box.clientHeight) return;
+  $("ratio").textContent = ratioName(fitMode === "fill" ? box.clientWidth / box.clientHeight : view.width / view.height);
+}
+function setFit(mode) {
+  fitMode = mode;
+  document.querySelectorAll("[data-fit]").forEach(b => b.classList.toggle("active", b.dataset.fit === mode));
+  try { localStorage.setItem("previewFit", mode); } catch {}
+  showRatio();
+}
+document.querySelectorAll("[data-fit]").forEach(b => b.onclick = () => setFit(b.dataset.fit));
+new ResizeObserver(showRatio).observe($("viewStage"));
+setFit(fitMode);
+
+/* ---------- download once, keep in Cache Storage ---------- */
+const CACHE = "face-paint-v1";
+/* Rough sizes in MB, only used to pace the bar. The MB text shows real bytes. */
+const parts = [["vision_bundle", .15], [".task", 3.8], [".wasm", 9.5], [".js", .25]];
+const progress = {};      // url -> 0..1
+let downloaded = 0;       // bytes actually received from the network
+
+function showProgress(url, fraction, fromWeb) {
+  progress[url] = fraction;
+  let done = 0, total = 0;
+  for (const [, mb] of parts) total += mb;
+  for (const [u, f] of Object.entries(progress)) done += f * parts.find(([k]) => u.includes(k))[1];
+  $("loadBar").style.width = `${Math.min(100, done / total * 100)}%`;
+  const got = (downloaded / 1048576).toFixed(1);
+  $("loadSize").textContent = downloaded || fromWeb
+    ? `${got} MB downloaded · about ${Math.round(total)} MB total` : "Using saved copy";
+}
+
+async function cachedBlob(url) {
+  let cache = null, res = null;
+  try { cache = await caches.open(CACHE); res = await cache.match(url); } catch {}
+  if (res) { const blob = await res.blob(); showProgress(url, 1, false); return blob; }
+
+  res = await fetch(url);
+  if (!res.ok) throw new Error(`Download failed (${res.status}): ${url}`);
+  const expected = parts.find(([k]) => url.includes(k))[1] * 1048576;
+  const reader = res.body.getReader(), chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length; downloaded += value.length;
+    showProgress(url, Math.min(.98, got / expected), true);
+  }
+  const type = res.headers.get("content-type") || "application/octet-stream";
+  const blob = new Blob(chunks, { type });
+  showProgress(url, 1, true);
+  if (cache) await cache.put(url, new Response(blob, { headers: { "Content-Type": type } }))
+    .catch(e => console.warn("Not cached:", e));
+  return blob;
+}
+const cachedURL = async (url, type) =>
+  URL.createObjectURL(new Blob([await cachedBlob(url)], { type }));
+
+/* ---------- main loop ---------- */
+let latest = null, frontalFrames = 0, lastTime = -1;
+
+function capture(lm) {
+  layout = makeLayout(lm, video.videoWidth, video.videoHeight);
+  uploadLayout(); pctx.clearRect(0, 0, W, H); history = []; paintDirty = true; drawEditor();
+  buildLookButtons();
+  $("capture").textContent = "Recapture";
+  status("Ready. Paint on the right, watch your face on the left.");
+}
+$("capture").title = "Rebuilds the face canvas and clears your paint";
+$("capture").onclick = () => latest ? capture(latest) : status("No face detected yet.");
+
+async function main() {
+  drawEditor();
+  status("Loading model (downloads only the first time)…");
+  navigator.storage?.persist?.().catch(() => {});   // ask the browser not to evict it
+
+  async function load(useCache) {
+    const url = async (u, type) => useCache ? cachedURL(u, type) : u;
+    const { FaceLandmarker, FilesetResolver } =
+      await import(await url(`${CDN}/vision_bundle.mjs`, "text/javascript"));
+    tris = buildTriangles(FaceLandmarker.FACE_LANDMARKS_TESSELATION);
+    uploadLines();
+    const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
+    files.wasmLoaderPath = await url(files.wasmLoaderPath, "text/javascript");
+    files.wasmBinaryPath = await url(files.wasmBinaryPath, "application/wasm");
+    const model = useCache ? new Uint8Array(await (await cachedBlob(MODEL)).arrayBuffer()) : null;
+    const make = delegate => FaceLandmarker.createFromOptions({ ...files }, {
+      baseOptions: { delegate, ...(model ? { modelAssetBuffer: model.slice() } : { modelAssetPath: MODEL }) },
+      runningMode: "VIDEO", numFaces: 1 });
+    return make("GPU").catch(() => make("CPU"));
+  }
+  const detector = await load(true).catch(e => {
+    console.warn("Loading from saved copy failed, using the web instead:", e);
+    $("loadBar").style.width = "100%";
+    $("loadSize").textContent = "Loading from the web…";
+    return load(false);
+  });
+  $("loader").hidden = true;
+
+  status("Allow camera access…");
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: "user" }, audio: false });
+  await video.play();
+  view.width = video.videoWidth; view.height = video.videoHeight;
+  showRatio();
+  status("Look straight at the camera, neutral face, mouth closed.");
+
+  const loop = () => {
+    if (video.readyState >= 2 && video.currentTime !== lastTime) {
+      lastTime = video.currentTime;
+      latest = detector.detectForVideo(video, performance.now()).faceLandmarks?.[0] || null;
+      if (!layout) {
+        frontalFrames = latest && isFrontal(latest) ? frontalFrames + 1 : 0;
+        if (frontalFrames > 30) capture(latest);
+      }
+      render(latest);   // same frame that was detected, so paint doesn't lag behind
+      if (showFaceMesh && latest) drawFaceMesh(latest);
+    }
+    requestAnimationFrame(loop);
+  };
+  loop();
+}
+main().catch(e => {
+  console.error(e); status(`Error: ${e.name}: ${e.message}`);
+  if (!$("loader").hidden) {          // failed while loading: say so on the loading screen
+    $("loadTitle").textContent = "Could not load the model";
+    $("loadTrack").hidden = true; $("loadSize").textContent = e.message;
+  }
+});
+</script>
+</body>
+</html>
